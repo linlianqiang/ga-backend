@@ -10,6 +10,22 @@ import java.util.*;
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
 class JwtInterceptorTest {
+ @Test void projectBillingRequiresBothPermissions() throws Exception {
+  var jwt=mock(JwtUtil.class);var access=mock(AccessService.class);var claims=mock(Claims.class);var user=new User();
+  when(jwt.extractClaims("token")).thenReturn(claims);when(claims.getSubject()).thenReturn("tester");
+  when(claims.get("ver",Integer.class)).thenReturn(0);when(access.user("tester")).thenReturn(Optional.of(user));
+  var interceptor=new JwtInterceptor(jwt,access,new ObjectMapper());
+  for(var path:List.of("/api/projects/receivables-preview","/api/projects/with-receivables")){
+   for(var permissions:List.of(Set.of("projects.edit"),Set.of("ledger.edit"),Set.of("projects.edit","ledger.edit"))){
+    when(access.permissions(user)).thenReturn(permissions);
+    var req=new MockHttpServletRequest("POST",path);req.addHeader("Authorization","Bearer token");
+    var res=new MockHttpServletResponse();
+    assertEquals(permissions.size()==2,interceptor.preHandle(req,res,new Object()));
+    if(permissions.size()!=2)assertEquals(403,res.getStatus());
+   }
+  }
+ }
+
  @Test void tabsAreCheckedForBothAliasesAndExports() throws Exception {
   var jwt=mock(JwtUtil.class);var access=mock(AccessService.class);var claims=mock(Claims.class);
   var user=new User();when(jwt.extractClaims("token")).thenReturn(claims);

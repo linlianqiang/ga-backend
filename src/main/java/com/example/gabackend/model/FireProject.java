@@ -205,10 +205,15 @@ public class FireProject {
     public String getCategory(){return "XIAMEN".equals(projectType)?"厦门分公司":"PARTNER".equals(projectType)?"合作挂靠项目":"TERMINATED".equals(projectType)?"合同终止":"总公司";}
     public void setCategory(String category){projectType=switch(category){case "总公司", "泉州项目" -> "QUANZHOU";case "厦门分公司", "厦门项目" -> "XIAMEN";case "合作挂靠项目", "合作伙伴项目" -> "PARTNER";case "合同终止" -> "TERMINATED";default -> category;};}
     @JsonProperty(access=JsonProperty.Access.READ_ONLY)
+    public Long getRemainingDays(){
+        return contractEnd==null?null:java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")),contractEnd);
+    }
+
+    @JsonProperty(access=JsonProperty.Access.READ_ONLY)
     public String getWarning(){
         if("TERMINATED".equals(projectType)) return "已终止";
         if(contractEnd==null)return "未填写";
-        long days=java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")),contractEnd);
+        long days=getRemainingDays();
         return days<0?"已到期":days<=30?"30天内到期":"正常";
     }
 }
