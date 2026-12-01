@@ -39,6 +39,14 @@ public class ReceivableController {
  private boolean money(BigDecimal v){return v.signum()>=0&&v.scale()<=2&&v.precision()-v.scale()<=16;}
  @PostMapping public Result<?> create(@RequestBody Receivable b){if(b.projectId==null)return Result.error(400,"请选择关联项目");links.apply(b);if(!valid(b))return Result.error(400,"项目、金额、状态或服务日期无效");b.id=null;b.sourceKey=null;b.sourceRaw=null;return Result.success(bills.save(b));}
  @PutMapping("/{id}") public Result<?> update(@PathVariable("id") Long id,@RequestBody Receivable b){var old=bills.findById(id);if(old.isEmpty())return Result.error(404,"账期不存在");if(b.projectId!=null)links.apply(b);if(!valid(b))return Result.error(400,"项目、金额、状态或服务日期无效");b.id=id;b.sourceKey=old.get().sourceKey;b.sourceRaw=old.get().sourceRaw;return Result.success(bills.save(b));}
+ @PatchMapping("/{id}/follow") public Result<?> updateFollow(@PathVariable("id") Long id,@RequestBody Map<String,String> request){
+  if(!request.containsKey("follow")||request.size()!=1)return Result.error(400,"请仅提交follow跟进时间字段");
+  LocalDate follow;
+  try{follow=request.get("follow")==null?null:LocalDate.parse(request.get("follow"));}
+  catch(java.time.format.DateTimeParseException e){return Result.error(400,"跟进时间格式应为YYYY-MM-DD");}
+  var bill=bills.findById(id);if(bill.isEmpty())return Result.error(404,"账期不存在");
+  bill.get().follow=follow;return Result.success(bills.save(bill.get()));
+ }
  @DeleteMapping("/{id}") public Result<?> delete(@PathVariable("id") Long id){if(!bills.existsById(id))return Result.error(404,"账期不存在");if(receipts.existsByBill(id))return Result.error(409,"请先删除关联回款记录");bills.deleteById(id);return Result.success(null);}
  @GetMapping("/receipts") public Result<?> receipts(@RequestParam(name="bill",required=false) Long bill){return Result.success(bill==null?receipts.findAll():receipts.findByBill(bill));}
  @GetMapping("/receipts/{id}") public Result<?> receipt(@PathVariable("id") Long id){return receipts.findById(id).map(Result::success).orElseGet(()->Result.error(404,"回款不存在"));}
@@ -47,8 +55,8 @@ public class ReceivableController {
  @PutMapping("/receipts/{id}") public Result<?> updateReceipt(@PathVariable("id") Long id,@RequestBody Receipt r){if(!receipts.existsById(id))return Result.error(404,"回款不存在");if(!valid(r))return Result.error(400,"账期、回款日期或金额无效");r.id=id;return Result.success(receipts.save(r));}
  @DeleteMapping("/receipts/{id}") public Result<?> deleteReceipt(@PathVariable("id") Long id){if(!receipts.existsById(id))return Result.error(404,"回款不存在");receipts.deleteById(id);return Result.success(null);}
  @GetMapping("/by-project/{id}") public Result<?> byProject(@PathVariable("id") Long id){var bs=bills.findAll().stream().filter(b->Objects.equals(b.projectId,id)).toList();var ids=bs.stream().map(b->b.id).collect(java.util.stream.Collectors.toSet());return Result.success(Map.of("bills",bs,"receipts",receipts.findAll().stream().filter(r->ids.contains(r.bill)).toList()));}
- private static final Map<String,String> EXPORT_FIELDS=Map.ofEntries(Map.entry("id","ID"),Map.entry("projectId","项目ID"),Map.entry("name","项目"),Map.entry("company","公司"),Map.entry("property","物业"),Map.entry("owner","负责人"),Map.entry("quarter","账期"),Map.entry("status","状态"),Map.entry("account","账户"),Map.entry("method","付款方式"),Map.entry("amount","金额"),Map.entry("net","净额"),Map.entry("start","服务开始"),Map.entry("end","服务结束"),Map.entry("invoice","开票日期"),Map.entry("due","付款到期"),Map.entry("follow","跟进日期"),Map.entry("bad","坏账"),Map.entry("note","备注"));
- private static final List<String> DEFAULT_EXPORT_FIELDS=List.of("name","company","property","owner","quarter","amount","status","start","end","invoice","due","note");
+ private static final Map<String,String> EXPORT_FIELDS=Map.ofEntries(Map.entry("id","ID"),Map.entry("projectId","项目ID"),Map.entry("name","项目"),Map.entry("company","公司"),Map.entry("property","物业"),Map.entry("owner","负责人"),Map.entry("quarter","账期"),Map.entry("status","状态"),Map.entry("account","账户"),Map.entry("method","付款方式"),Map.entry("amount","金额"),Map.entry("net","净额"),Map.entry("start","服务开始"),Map.entry("end","服务结束"),Map.entry("invoice","开票日期"),Map.entry("due","付款到期"),Map.entry("follow","跟进时间"),Map.entry("bad","坏账"),Map.entry("note","备注"));
+ private static final List<String> DEFAULT_EXPORT_FIELDS=List.of("name","company","property","owner","quarter","amount","status","start","end","invoice","due","follow","note");
  @GetMapping(value="/export",produces="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
  public org.springframework.http.ResponseEntity<byte[]> export(
    @RequestParam(name="name",defaultValue="") String name,

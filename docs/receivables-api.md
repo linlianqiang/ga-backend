@@ -19,7 +19,7 @@
 
 列表 data 包含 items、total、page、size、summary。summary 为整个筛选集的 unpaid（已开票未回款）、bad（烂账）、due（状态为未开票，且服务结束日期早于上海当天或（付款方式包含“先付”且上海当天在服务开始日至结束日之间，含首尾当天））金额。与预览相同，汇总按应收金额计算，回款流水不自动修改手工状态。
 
-账期字段与 preview 对应：name 项目名称、company 所属公司、property 物业、owner 负责人、amount 应收金额、net 扣费到账金额、quarter 账期、start/end 服务日期、status 原始状态、invoice 开票日期、due 付款到期日、account 账户类型、method 付款方式、follow 跟进/回款日期、bad 烂账标记、note 备注。金额使用 DECIMAL(18,2)，日期 YYYY-MM-DD。新增/更新必填 name、amount、status；status 支持 已回款/已开票/已开票未回款/未开票/已填开收据/未知。
+账期字段与 preview 对应：name 项目名称、company 所属公司、property 物业、owner 负责人、amount 应收金额、quarter 账期、start/end 服务日期、status 原始状态、invoice 开票日期、due 付款到期日、account 账户类型、method 付款方式、follow 跟进时间、bad 烂账标记、note 备注。金额使用 DECIMAL(18,2)，日期 YYYY-MM-DD。新增/更新必填 name、amount、status；status 支持 已回款/已开票/已开票未回款/未开票/已填开收据/未知。
 
 新增账期示例：
 ```json
@@ -55,3 +55,13 @@ mvn -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 spring-boot:run -Dspri
 例如仅允许到期未开票并导出：["ledger.tab.due","ledger.export"]。
 已有普通角色不会自动获得 tab 权限，需重新配置；管理员自动拥有全部权限。
 本次为 tab 入口权限，详情、按项目查看和回款流水仍沿用原有操作权限，不构成账期行级数据隔离。
+
+## 跟进时间快捷编辑
+
+新增表单删除扣除挂靠费到账金额（net）输入项，无需提交该字段；历史 net 数据及兼容接口保留。跟进时间沿用 follow 字段，格式 YYYY-MM-DD，可为空。列表、详情均返回 follow，前端在备注前显示“跟进时间”；默认导出也在备注前包含该列。
+
+`PATCH /api/bills/{id}/follow`（兼容 `/api/receivables/{id}/follow`），沿用 JWT 和 ledger.edit 权限：
+```json
+{"follow":"2026-12-01"}
+```
+传 `{"follow":null}` 清空。仅更新跟进时间，不覆盖其他账期字段，返回更新后的账期。缺少 follow、额外字段或日期格式错误返回业务 code 400，账期不存在返回 404。

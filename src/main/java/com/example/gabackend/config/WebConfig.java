@@ -10,8 +10,10 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
 
     private final JwtInterceptor jwtInterceptor;
+    private final com.example.gabackend.interceptor.AuditSnapshotInterceptor auditSnapshot;
 
-    public WebConfig(JwtInterceptor jwtInterceptor) {
+    public WebConfig(JwtInterceptor jwtInterceptor, com.example.gabackend.interceptor.AuditSnapshotInterceptor auditSnapshot) {
+        this.auditSnapshot = auditSnapshot;
         this.jwtInterceptor = jwtInterceptor;
     }
 
@@ -20,6 +22,7 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(jwtInterceptor)
                 .addPathPatterns("/api/**")
                 .excludePathPatterns("/api/auth/login");
+        registry.addInterceptor(auditSnapshot).addPathPatterns("/api/**");
     }
 
     @Override

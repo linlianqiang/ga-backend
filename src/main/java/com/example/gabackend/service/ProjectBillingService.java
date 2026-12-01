@@ -84,7 +84,6 @@ public class ProjectBillingService {
         };
         Integer value=r.paymentCycleMonths()==null?inferred:r.paymentCycleMonths();
         require(value!=null&&Set.of(1,3,6,12).contains(value),"请选择付款周期：1、3、6或12个月");
-        require(inferred==null||inferred.equals(value),"付款周期与结算方式不一致");
         return value;
     }
     private String fingerprint(ProjectBillingRequest r) {

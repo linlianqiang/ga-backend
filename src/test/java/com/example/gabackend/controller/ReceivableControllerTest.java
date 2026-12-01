@@ -5,6 +5,17 @@ import static org.mockito.Mockito.*;
 import com.example.gabackend.repository.*;
 import com.example.gabackend.model.*;
 class ReceivableControllerTest {
+ @Test void followCanBeEditedAndClearedWithoutChangingOtherFields(){
+  var repo=mock(ReceivableRepository.class);var bill=new Receivable();bill.note="保留备注";bill.amount=java.math.BigDecimal.TEN;
+  when(repo.findById(1L)).thenReturn(java.util.Optional.of(bill));when(repo.save(bill)).thenReturn(bill);
+  var c=new ReceivableController(repo,mock(ReceiptRepository.class),mock(com.example.gabackend.service.ProjectLinks.class));
+  assertEquals(200,c.updateFollow(1L,java.util.Map.of("follow","2026-12-01")).getCode());
+  assertEquals(java.time.LocalDate.of(2026,12,1),bill.follow);assertEquals("保留备注",bill.note);assertEquals(java.math.BigDecimal.TEN,bill.amount);
+  var clear=new java.util.HashMap<String,String>();clear.put("follow",null);c.updateFollow(1L,clear);assertNull(bill.follow);
+  assertEquals(400,c.updateFollow(1L,java.util.Map.of()).getCode());
+  assertEquals(400,c.updateFollow(1L,java.util.Map.of("follow","bad")).getCode());
+  assertEquals(404,c.updateFollow(2L,clear).getCode());
+ }
  @Test void invalidReceiptIsRejected(){var b=mock(ReceivableRepository.class);var r=mock(ReceiptRepository.class);var c=new ReceivableController(b,r,mock(com.example.gabackend.service.ProjectLinks.class));assertEquals(400,c.createReceipt(new Receipt()).getCode());verifyNoInteractions(r);}
  @Test void cannotDeleteBillWithReceipts(){var b=mock(ReceivableRepository.class);var r=mock(ReceiptRepository.class);when(b.existsById(1L)).thenReturn(true);when(r.existsByBill(1L)).thenReturn(true);assertEquals(409,new ReceivableController(b,r,mock(com.example.gabackend.service.ProjectLinks.class)).delete(1L).getCode());verify(b,never()).deleteById(any());}
  @Test void invalidPaginationRejected(){assertEquals(400,new ReceivableController(mock(ReceivableRepository.class),mock(ReceiptRepository.class),mock(com.example.gabackend.service.ProjectLinks.class)).list("",java.util.List.of(),"","all",0,10).getCode());}

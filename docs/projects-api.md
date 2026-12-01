@@ -102,7 +102,7 @@ POST /api/projects/receivables-preview
 
 沿用 {code,message,data}，data 包含 paymentCycleMonths、count、totalAmount、receivables。每条 receivables 包含 quarter、start、end、amount、due（默认 null）。前端弹窗展示日期和金额，允许修改 amount、due；日期与期次由后端生成。
 
-周期允许 1/3/6/12（月/季/半年/年）。标准结算文本可自动推导；无法识别时必须显式指定 paymentCycleMonths。已识别文本与显式周期冲突时返回 400。以合同起始日锚定自然月边界，结束日包含在服务范围内，末期截断到合同截止日。月底边界始终从原起始日计算，避免日期逐期漂移；最多1200条。
+周期允许 1/3/6/12（月/季/半年/年）。标准结算文本可自动推导；无法识别时必须显式指定 paymentCycleMonths。显式指定 paymentCycleMonths 时优先使用该周期生成账期，不要求与项目结算方式一致；未传时才从结算方式推导。以合同起始日锚定自然月边界，结束日包含在服务范围内，末期截断到合同截止日。月底边界始终从原起始日计算，避免日期逐期漂移；最多1200条。
 
 contractAmount 按整个合同总额处理。按各期合同月数分摊，完整月权重为1，不完整月按该锚定月实际服务天数/整月天数折算；累计金额四舍五入到分再求各期差额，确保合计等于合同总额且金额非负。全年完整合同季度付款通常生成4条，每条总额的1/4。due 不根据服务结束日自动猜测，按约定填写或保持 null。
 

@@ -28,7 +28,10 @@ public class FireProject {
     private String contractTerm;
     private String region;
     public String company;
+    /** 续约情况备注，沿用原字段，保留历史数据。 */
     @Column(columnDefinition="TEXT") public String note;
+    /** 付款信息备注，与续约备注独立保存。 */
+    @Column(columnDefinition="TEXT") public String paymentNote;
 
     public FireProject() {
     }

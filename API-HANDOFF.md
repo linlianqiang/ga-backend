@@ -61,3 +61,11 @@ Bill、Receipt、Role、Account 完整字段见 src/store.ts。
 目前没有真实登录、密码或服务端授权实现。
 
 回款管理“已到期未开票”：列表及导出使用 `tab=due`，筛选为 `status=未开票 AND (end < 上海当天 OR (method 包含“先付” AND start <= 上海当天 AND 上海当天 <= end))`。服务结束日期为当天不算已过；“先付”分支要求服务开始、结束日期均非空，且当天处于该区间内（含首尾当天）。付款到期字段 `due` 不参与此筛选，`summary.due` 使用同一规则。
+
+## 共享操作记录
+
+`GET /api/audit-logs?page=1&size=20` 返回 `{items,total}`，按记录 ID 倒序分页（size 最大 100）。所有有效登录账号均可查询全部操作人，包括系统管理员，不要求模块权限。该接口不提供客户端新增、修改或删除能力。
+
+成功的项目、账期和回款新增、编辑、删除由服务端记录到 `audit_log` 表，包含操作账号、服务器时间、资源及字段变更。失败请求和预览不记录。前端操作记录抽屉每次打开从服务端加载，不再读取账号隔离的 localStorage。旧浏览器历史及未提交的本地草稿不自动迁移。需要同步更新前后端并重启后端，由现有 JPA schema update 创建表。
+
+项目新增 `paymentNote`（付款信息备注）；原 `note` 显示为续约情况备注。到期续约日历筛选使用 `renewalStart` / `renewalEnd`，按 `contractEnd` 包含边界筛选。完整字段、更新、筛选与发布规则见 [项目备注与到期续约接口规则](docs/project-renewal-api.md)。

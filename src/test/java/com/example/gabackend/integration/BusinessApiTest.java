@@ -21,6 +21,27 @@ class BusinessApiTest {
  @Autowired MockMvc mvc;@Autowired UserRepository users;@Autowired AccessRoleRepository roles;@Autowired FireProjectRepository projects;@Autowired ReceivableRepository bills;@Autowired JwtUtil jwt;@Autowired ObjectMapper json;
  String token;User admin;
  @BeforeEach void setup(){admin=new User("admin","legacy-password","ADMIN");admin=users.saveAndFlush(admin);token=jwt.generateToken("admin","ADMIN",0);}
+ @Test void projectNotesPersistIndependentlyAndRenewalRangeIncludesBoundaries() throws Exception {
+ String body="{\"name\":\"备注测试\",\"note\":\"续约中\",\"paymentNote\":\"每季度付款\",\"contractEnd\":\"2026-12-01\"}";
+ var response=mvc.perform(post("/api/projects").header("Authorization","Bearer "+token).contentType("application/json").content(body)).andExpect(jsonPath("$.data.paymentNote").value("每季度付款")).andReturn();
+ long id=json.readTree(response.getResponse().getContentAsString()).path("data").path("id").asLong();
+ mvc.perform(get("/api/projects/"+id).header("Authorization","Bearer "+token)).andExpect(jsonPath("$.data.note").value("续约中")).andExpect(jsonPath("$.data.paymentNote").value("每季度付款"));
+ mvc.perform(put("/api/projects/"+id).header("Authorization","Bearer "+token).contentType("application/json").content(body.replace("每季度付款",""))).andExpect(jsonPath("$.data.paymentNote").value("")).andExpect(jsonPath("$.data.note").value("续约中"));
+ for(String date:new String[]{"2026-12-31","2027-01-01"}){var p=new FireProject();p.setProjectName(date);p.contractEnd=java.time.LocalDate.parse(date);projects.saveAndFlush(p);}
+ var undated=new FireProject();undated.setProjectName("未填日期");projects.saveAndFlush(undated);
+ mvc.perform(get("/api/projects/page").param("renewalStart","2026-12-01").param("renewalEnd","2026-12-31").header("Authorization","Bearer "+token)).andExpect(jsonPath("$.data.total").value(2));
+ mvc.perform(get("/api/projects").param("renewalStart","2026-12-31").header("Authorization","Bearer "+token)).andExpect(jsonPath("$.data.length()").value(2));
+ for(String[] dates:new String[][]{{"2026-12-31","2026-12-01"},{"invalid","2026-12-31"},{"2026-02-30","2026-12-31"}})mvc.perform(get("/api/projects/page").param("renewalStart",dates[0]).param("renewalEnd",dates[1]).header("Authorization","Bearer "+token)).andExpect(jsonPath("$.code").value(400));
+ }
+ @Test void auditRecordsAreSharedIncludingAdminAndRequireLogin() throws Exception {
+ var project=new FireProject();project.setProjectName("共享记录测试");project=projects.saveAndFlush(project);
+ mvc.perform(delete("/api/projects/"+project.getId()).header("Authorization","Bearer "+token)).andExpect(jsonPath("$.code").value(200));
+ var viewer=new User("auditViewer","x","USER");users.saveAndFlush(viewer);
+ var viewerToken=jwt.generateToken("auditViewer","USER",0);
+ mvc.perform(get("/api/audit-logs").header("Authorization","Bearer "+viewerToken)).andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].actor").value("admin")).andExpect(jsonPath("$.data.items[0].action").value("删除"));
+ mvc.perform(get("/api/audit-logs")).andExpect(status().isUnauthorized());
+ mvc.perform(post("/api/audit-logs").header("Authorization","Bearer "+viewerToken).contentType("application/json").content("{}" )).andExpect(status().isMethodNotAllowed());
+ }
  @Test void adminCanChangeAssignedAdministratorRoleButBuiltinAdminIsProtected()throws Exception{
  var privileged=new AccessRole();privileged.name="系统管理员测试";privileged.protectedRole=true;privileged.permissions=com.example.gabackend.service.AccessService.ALL;privileged=roles.saveAndFlush(privileged);
  var ordinary=new AccessRole();ordinary.name="普通测试";ordinary.permissions=Set.of("projects.view");ordinary=roles.saveAndFlush(ordinary);

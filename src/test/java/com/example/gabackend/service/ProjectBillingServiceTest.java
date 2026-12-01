@@ -38,6 +38,18 @@ class ProjectBillingServiceTest {
  @SuppressWarnings("unchecked") ProjectBillingRequest confirmed(ProjectBillingRequest r){
   return new ProjectBillingRequest(r.requestId(),r.project(),r.paymentCycleMonths(),(List<Line>)service.preview(r).get("receivables"));
  }
+ @Test void explicitCycleOverridesSettlementAndMissingCycleIsInferred(){
+  var r=draft(6,"2026-12-01","2027-11-30");
+  r.project().settlement="月付";r.project().contractAmount=new BigDecimal("20000");
+  var confirmed=confirmed(r);
+  assertEquals(2,confirmed.receivables().size());
+  assertEquals(LocalDate.parse("2027-05-31"),confirmed.receivables().get(0).end());
+  assertEquals(0,new BigDecimal("10000").compareTo(confirmed.receivables().get(0).amount()));
+  assertEquals(12,service.preview(new ProjectBillingRequest(r.requestId(),r.project(),null,null)).get("count"));
+  assertThrows(IllegalArgumentException.class,()->service.preview(new ProjectBillingRequest(r.requestId(),r.project(),2,null)));
+  assertEquals(2,service.create(confirmed).get("count").asInt());
+  assertEquals("月付",projects.findAll().get(0).settlement);
+ }
  @Test void cyclesAndMonthEnds(){
   for(int months:List.of(1,3,6,12)){
    var r=confirmed(draft(months,"2027-01-01","2027-12-31"));
