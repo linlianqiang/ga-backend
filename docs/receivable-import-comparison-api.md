@@ -1,6 +1,6 @@
 # 回款 Excel 导入比对 API
 
-前缀 `/api/receivable-import/comparisons`，沿用现有登录鉴权。导入及比对不写账期数据。
+前缀 `/api/receivable-import/comparisons`，沿用现有登录鉴权。创建、刷新需要 `ledger.edit`，查询比对结果需要 `ledger.view`。导入及比对不写账期数据。
 
 | 方法 | 路径 | 参数 |
 |---|---|---|

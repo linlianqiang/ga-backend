@@ -43,6 +43,26 @@ class JwtInterceptorTest {
    }
   }
  }
+ @Test void comparisonEndpointsRequireLedgerPermissions() throws Exception {
+  var jwt=mock(JwtUtil.class);var access=mock(AccessService.class);var claims=mock(Claims.class);var user=new User();
+  when(jwt.extractClaims("token")).thenReturn(claims);when(claims.getSubject()).thenReturn("tester");
+  when(claims.get("ver",Integer.class)).thenReturn(0);when(access.user("tester")).thenReturn(Optional.of(user));
+  var interceptor=new JwtInterceptor(jwt,access,new ObjectMapper());
+  for(String suffix:List.of("","/","/id/refresh","/id/status-differences","/id/offline-only","/id/same-name")){
+   String method=suffix.contains("differences")||suffix.contains("offline-only")||suffix.contains("same-name")?"GET":"POST";
+   String required=method.equals("GET")?"ledger.view":"ledger.edit";
+   for(var permissions:List.of(Set.<String>of(),Set.of("ledger.view"),Set.of("ledger.edit"))){
+    when(access.permissions(user)).thenReturn(permissions);
+    var req=new MockHttpServletRequest(method,"/api/receivable-import/comparisons"+suffix);req.addHeader("Authorization","Bearer token");
+    var res=new MockHttpServletResponse();
+    assertEquals(permissions.contains(required),interceptor.preHandle(req,res,new Object()));
+    if(!permissions.contains(required))assertEquals(403,res.getStatus());
+   }
+  }
+  var req=new MockHttpServletRequest("POST","/api/receivable-import/comparisons");
+  var res=new MockHttpServletResponse();
+  assertFalse(interceptor.preHandle(req,res,new Object()));assertEquals(401,res.getStatus());
+ }
  @Test void tabPermissionAddsOnlyMenuView(){
   assertEquals(Set.of("ledger.view","ledger.tab.due"),AccessService.normalize(Set.of("ledger.tab.due")));
  }
