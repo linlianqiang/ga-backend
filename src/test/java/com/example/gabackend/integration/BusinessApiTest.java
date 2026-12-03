@@ -21,6 +21,24 @@ class BusinessApiTest {
  @Autowired MockMvc mvc;@Autowired UserRepository users;@Autowired AccessRoleRepository roles;@Autowired FireProjectRepository projects;@Autowired ReceivableRepository bills;@Autowired JwtUtil jwt;@Autowired ObjectMapper json;
  String token;User admin;
  @BeforeEach void setup(){admin=new User("admin","legacy-password","ADMIN");admin=users.saveAndFlush(admin);token=jwt.generateToken("admin","ADMIN",0);}
+ @Test void reportedProjectUpdatePayloadPersistsAndSyncsLinkedBill() throws Exception {
+ var p=new FireProject();p.setProjectName("更新前");p=projects.saveAndFlush(p);
+ var bill=new Receivable();bill.projectId=p.getId();bill.name="更新前";bill=bills.saveAndFlush(bill);
+ String payload="""
+ {"area":20000,"bankProject":null,"category":"总公司","company":"","contact":null,
+ "contactPerson":null,"contactPhone":null,"contractAmount":20000,"contractEnd":"2027-12-02",
+ "contractNo":"312313","contractStart":"2026-12-03","contractStatus":null,"contractTerm":null,
+ "contractUploaded":false,"contractUploadedRaw":null,"fireHostModel":null,"followDate":null,
+ "followStatus":null,"name":"测试项目","note":null,"owner":"郭云鹏","paymentNote":null,
+ "platformPractitioner":null,"posted":null,"postedRaw":null,"projectNumber":null,"property":"万科",
+ "region":null,"remainingDays":364,"renewalOwner":null,"settlement":"季度付款",
+ "sharedAmountGroup":null,"sharedAmountRaw":null}
+ """;
+ mvc.perform(put("/api/projects/"+p.getId()).header("Authorization","Bearer "+token)
+ .contentType("application/json").content(payload)).andExpect(status().isOk())
+ .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.name").value("测试项目"));
+ assertEquals("测试项目",bills.findById(bill.id).orElseThrow().name);
+ }
  @Test void projectNotesPersistIndependentlyAndRenewalRangeIncludesBoundaries() throws Exception {
  String body="{\"name\":\"备注测试\",\"note\":\"续约中\",\"paymentNote\":\"每季度付款\",\"contractEnd\":\"2026-12-01\"}";
  var response=mvc.perform(post("/api/projects").header("Authorization","Bearer "+token).contentType("application/json").content(body)).andExpect(jsonPath("$.data.paymentNote").value("每季度付款")).andReturn();

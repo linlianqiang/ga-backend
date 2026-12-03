@@ -16,7 +16,7 @@ public class AuditSnapshotInterceptor implements HandlerInterceptor {
   var match=java.util.regex.Pattern.compile("/api/(projects|bills|receivables|receipts)/(\\d+)").matcher(req.getRequestURI().substring(req.getContextPath().length()));
   if(match.matches()){
    long id=Long.parseLong(match.group(2));
-   Object old=switch(match.group(1)){case "projects"->projects.findById(id).orElse(null);case "receipts"->receipts.findById(id).orElse(null);default->bills.findById(id).orElse(null);};
+   Object old=switch(match.group(1)){case "projects"->projects.findSnapshotById(id).orElse(null);case "receipts"->receipts.findById(id).orElse(null);default->bills.findSnapshotById(id).orElse(null);};
    if(old!=null)req.setAttribute("auditBefore",mapper.valueToTree(old));
   }
   return true;
