@@ -21,6 +21,12 @@ class BusinessApiTest {
  @Autowired MockMvc mvc;@Autowired UserRepository users;@Autowired AccessRoleRepository roles;@Autowired FireProjectRepository projects;@Autowired ReceivableRepository bills;@Autowired JwtUtil jwt;@Autowired ObjectMapper json;
  String token;User admin;
  @BeforeEach void setup(){admin=new User("admin","legacy-password","ADMIN");admin=users.saveAndFlush(admin);token=jwt.generateToken("admin","ADMIN",0);}
+ @Test void deleteBillThroughAuditInterceptor() throws Exception {
+ var bill=new Receivable();bill.name="删除回归测试";bill=bills.saveAndFlush(bill);
+ mvc.perform(delete("/api/bills/"+bill.id).header("Authorization","Bearer "+token))
+ .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200));
+ assertFalse(bills.existsById(bill.id));
+ }
  @Test void reportedProjectUpdatePayloadPersistsAndSyncsLinkedBill() throws Exception {
  var p=new FireProject();p.setProjectName("更新前");p=projects.saveAndFlush(p);
  var bill=new Receivable();bill.projectId=p.getId();bill.name="更新前";bill=bills.saveAndFlush(bill);
