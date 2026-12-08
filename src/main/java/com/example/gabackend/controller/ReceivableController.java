@@ -34,6 +34,18 @@ public class ReceivableController {
  var all=bills.findAll().stream().filter(b->contains(b.name,name)&&containsAny(b.property,property)&&contains(b.owner,owner)&&(!tab.equals("unpaid")||"已开票未回款".equals(b.status))&&(!tab.equals("due")||due(b))).sorted(Comparator.comparing((Receivable b)->b.id).reversed()).toList();
  var summary=Map.of("unpaid",sum(all.stream().filter(b->"已开票未回款".equals(b.status)).toList()),"bad",sum(all.stream().filter(b->Boolean.TRUE.equals(b.bad)).toList()),"due",sum(all.stream().filter(this::due).toList()));
  return Result.success(Map.of("items",size==0?all:all.stream().skip((long)(page-1)*size).limit(size).toList(),"total",all.size(),"page",page,"size",size,"summary",summary)); }
+ @PatchMapping("/{id}/owner")
+ public Result<?> updateOwner(@PathVariable("id") Long id,@RequestBody Map<String,com.fasterxml.jackson.databind.JsonNode> request){
+ if(request.size()!=1||!request.containsKey("owner"))return Result.error(400,"请仅提交owner负责人字段");
+ String owner;
+ try{owner=com.example.gabackend.common.OwnerValues.parse(request.get("owner"),1000);}
+ catch(IllegalArgumentException e){return Result.error(400,e.getMessage());}
+ var existing=bills.findById(id);
+ if(existing.isEmpty())return Result.error(404,"账期不存在");
+ var bill=existing.get();
+ bill.owner=owner;
+ return Result.success(bills.save(bill));
+ }
  @GetMapping("/{id}") public Result<?> get(@PathVariable("id") Long id){return bills.findById(id).map(Result::success).orElseGet(()->Result.error(404,"账期不存在"));}
  private boolean valid(Receivable b){return b.name!=null&&!b.name.isBlank()&&b.amount!=null&&money(b.amount)&& (b.net==null||money(b.net))&&Set.of("已回款","已开票","已开票未回款","未开票","已填开收据","未知").contains(b.status==null?"":b.status)&&(b.start==null||b.end==null||!b.start.isAfter(b.end));}
  private boolean money(BigDecimal v){return v.signum()>=0&&v.scale()<=2&&v.precision()-v.scale()<=16;}

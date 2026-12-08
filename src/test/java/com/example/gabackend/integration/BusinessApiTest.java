@@ -110,6 +110,17 @@ class BusinessApiTest {
  mvc.perform(delete("/api/master-data/"+id).header("Authorization","Bearer "+token)).andExpect(jsonPath("$.code").value(409));
  }
 
+ @Test void quickEditMultipleOwners() throws Exception {
+ var p=new FireProject();p.setProjectName("快捷编辑");p=projects.saveAndFlush(p);
+ var b=new Receivable();b.name="快捷编辑";b.projectId=p.getId();b.owner="旧负责人";b=bills.saveAndFlush(b);
+ mvc.perform(patch("/api/projects/"+p.getId()+"/owner").header("Authorization","Bearer "+token).contentType("application/json").content("{\"owner\":[\"甲\",\"乙\",\"甲\"]}")).andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.owner").value("甲、乙"));
+ assertEquals("甲、乙",bills.findById(b.id).orElseThrow().owner);
+ mvc.perform(patch("/api/bills/"+b.id+"/owner").header("Authorization","Bearer "+token).contentType("application/json").content("{\"owner\":[\"丙\",\"丁\"]}")).andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.owner").value("丙、丁"));
+ mvc.perform(patch("/api/receivables/"+b.id+"/owner").header("Authorization","Bearer "+token).contentType("application/json").content("{\"owner\":[]}")).andExpect(jsonPath("$.data.owner").value(""));
+ mvc.perform(patch("/api/projects/"+p.getId()+"/owner").header("Authorization","Bearer "+token).contentType("application/json").content("{\"owner\":[123]}")).andExpect(jsonPath("$.code").value(400));
+ assertEquals("快捷编辑",projects.findById(p.getId()).orElseThrow().getProjectName());
+ }
+
  @Test void ownerFilterIncludesSharedResponsibilitiesAndExport() throws Exception {
  for(String owner:List.of("庄耀铭","庄耀铭（主）王志强","其他人")){var b=new Receivable();b.name="负责人测试";b.owner=owner;bills.saveAndFlush(b);}
  mvc.perform(get("/api/bills").param("owner","庄耀铭").header("Authorization","Bearer "+token)).andExpect(jsonPath("$.data.total").value(2));

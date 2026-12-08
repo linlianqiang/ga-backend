@@ -51,6 +51,18 @@ public class FireProjectController {
  var expiring=all.stream().filter(p->!"TERMINATED".equals(p.projectType)&&p.contractEnd!=null&&YearMonth.from(p.contractEnd).equals(month)).count();
  return Result.success(Map.of("items",all.stream().skip((long)(page-1)*size).limit(size).toList(),"total",all.size(),"page",page,"size",size,"summary",Map.of("projectCount",all.size(),"contractAmount",amount,"expiringThisMonth",expiring)));
  }catch(IllegalArgumentException|java.time.DateTimeException e){return Result.error(400,"筛选参数无效");}}
+ @PatchMapping("/{id}/owner")
+ public Result<?> updateOwner(@PathVariable("id") Long id,@RequestBody Map<String,com.fasterxml.jackson.databind.JsonNode> request){
+ if(request.size()!=1||!request.containsKey("owner"))return Result.error(400,"请仅提交owner负责人字段");
+ String owner;
+ try{owner=com.example.gabackend.common.OwnerValues.parse(request.get("owner"),255);}
+ catch(IllegalArgumentException e){return Result.error(400,e.getMessage());}
+ var existing=repository.findById(id);
+ if(existing.isEmpty())return Result.error(404,"项目不存在");
+ var project=existing.get();
+ project.setMaintenanceLeader(owner);
+ repository.save(project);links.sync(project);return Result.success(project);
+ }
  @GetMapping("/{id}") public Result<FireProject> get(@PathVariable("id") Long id){return repository.findById(id).map(Result::success).orElseGet(()->Result.error(404,"项目不存在"));}
  @PostMapping("/{id}/terminate")
  public Result<FireProject> terminate(@PathVariable("id") Long id){
